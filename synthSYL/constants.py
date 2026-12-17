@@ -105,6 +105,13 @@ TOKEN_AMPL_MIN: dict[str, float] = {
     "N": 0.60,
     "L": 0.70,
     "y": 0.50,
+    # "E": reduced word-end vowel (ancre de fin de mot). The trajectory
+    # reaches the anchor's articulatory target with a SOFT voiced
+    # release (so a word-final consonant stays audible, not truncated),
+    # but never at full amplitude: with the always-voiced VLAM source,
+    # re-voicing this target at 1.0 synthesized an audible schwa after
+    # word codas ("bEd" heard as "bEde").
+    "E": 0.30,
 }
 
 _PLOSIVE_TOKENS: set[str] = {"C", "c"}

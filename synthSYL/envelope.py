@@ -133,7 +133,15 @@ def _env_transition(A: str, B: str, n: int,
     elif syl == "OF":
         return np.array([], dtype=float)
     elif syl in ("CF", "cF"):
-        return rise
+        # Word-final consonant before the end of the utterance: the
+        # amplitude must DECAY into the terminal (reach the consonantal
+        # target, then fall silent). The former `return rise`
+        # re-amplified the envelope to full amplitude after the coda,
+        # and with the always-voiced VLAM source the reopening tract
+        # synthesized an audible schwa ("bEd" heard as "bEde"). Same
+        # policy as the revoked "Ve plateau fix" (2026-10-07): a
+        # reduced word-end consonant is not re-pronounced.
+        return fall
     elif syl == "VF":
         return np.array([], dtype=float)
     elif syl == "VV":
@@ -267,12 +275,28 @@ def _build_cluster_env(pre_token: str, cons_tokens: list[str],
             continue
 
         A, B = all_toks[k], all_toks[k + 1]
-        is_last_to_V = k == n_trans - 1 and B in ("V", "y")
+        # "E" = reduced word-end vowel: reached silently (its anchor
+        # carries the articulatory target, but it is never re-pronounced
+        # -- cf. the revoked "Ve plateau fix", 2026-10-07)
+        is_last_to_V = k == n_trans - 1 and B in ("V", "y", "E")
 
         if is_last_to_V:
             aA = TOKEN_AMPL_MIN.get(A, 0.0)
             aB = TOKEN_AMPL_MIN.get(B, 0.0)
-            if A in ("C", "c"):
+            if B == "E":
+                # Reduced word-end vowel: a brief soft RELEASE, not a
+                # maintained plateau -- rise to the reduced level over
+                # the first half of the segment, immediate decay to
+                # silence over the second half (no terminal hold).
+                # Normalized so the peak stays exactly at aB despite the
+                # hann-window join.
+                nh = max(1, nk // 2)
+                shape = np.concatenate(
+                    [_env_rise(nh, cexp), _env_fall(nk - nh, cdec)])
+                pk = float(shape.max())
+                segments.append(aB * (shape / pk) if pk > 1e-9
+                                else np.zeros(nk))
+            elif A in ("C", "c"):
                 segments.append(aB * _env_rise(nk, cexp))
             elif A == "O":
                 segments.append(aB * _env_rise(nk, cexp))
